@@ -1,4 +1,5 @@
-﻿using System;
+﻿using RWCustom;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -34,9 +35,9 @@ namespace FieldTrip
         private bool canIPickThisUpdate(On.Player.orig_CanIPickThisUp orig, Player self, PhysicalObject obj)
         {
             bool defVal = orig(self, obj);
-            if (obj != null && OptionsMenu.keepItemEnabledOption.GetValue() && obj.grabbedBy.Any((Creature.Grasp x) => (x != null && x.grabber != null && x.grabber is Player && (x.grabber as Player).isNPC)))
+            if (KeepItemEnabledOptionEligible(obj))
                 return false;
-            else if (obj != null && AmIASlugpupOnHead(self) && (obj.grabbedBy.Any((Creature.Grasp x) => (x != null && x.grabber != null && x.grabber is Player))))
+            else if (obj != null && AmIASlugpupOnHead(self) && AmIGrabbedByAPlayer(obj))
                 return false;
             else
                 return defVal;
@@ -46,7 +47,30 @@ namespace FieldTrip
 
         #endregion
         #region Misc
+        public void ReceiveSnack(Player player)
+        {
+            if (player?.AI == null || player.onBack == null) // early return if conditions not met
+            {
+                return;
+            }
 
+            Player lowerScug = player.onBack;
+            Player baseScug = null;
+            while (lowerScug != null) // get bottommost scug
+            {
+                baseScug = lowerScug;
+                lowerScug = lowerScug.onBack;
+            }
+
+            // do social memory stuff
+            SocialMemory.Relationship orInitiateRelationship = player.State.socialMemory.GetOrInitiateRelationship(baseScug.abstractCreature.ID);
+            orInitiateRelationship.InfluenceLike(1f);
+            orInitiateRelationship.InfluenceTempLike(1f);
+            Custom.Log(new string[]
+            {
+                orInitiateRelationship.ToString()
+            });
+        }
         #endregion
     }
 }

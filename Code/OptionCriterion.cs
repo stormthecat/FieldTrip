@@ -62,6 +62,10 @@ namespace FieldTrip
             }
             return false;
         }
+        public static bool AmIGrabbedByAPlayer(PhysicalObject obj)
+        {
+            return obj.grabbedBy.Any((Creature.Grasp x) => (x != null && x.grabber != null && x.grabber is Player));
+        }
 
         // Specific Options
         public static bool ArtificerDontLaunchKidsEligible(Player player)
@@ -104,6 +108,11 @@ namespace FieldTrip
         {
             Player player = creature as Player;
             return OptionsMenu.killzoneProtectionOption.GetValue() && player?.onBack != null;
+        }
+        public static bool KeepItemEnabledOptionEligible(PhysicalObject obj)
+        {
+            return obj != null && OptionsMenu.keepItemEnabledOption.GetValue() && 
+                obj.grabbedBy.Any((Creature.Grasp x) => (x != null && x.grabber != null && x.grabber is Player && (x.grabber as Player).isNPC));
         }
     }
 }

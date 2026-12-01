@@ -151,31 +151,7 @@ namespace FieldTrip
             return defVal;
         }
 
-        public void ReceiveSnack(Player player)
-        {
-            
-            if(player?.AI == null || player.onBack == null) // early return if conditions not met
-            {
-                return;
-            }
 
-            Player lowerScug = player.onBack;
-            Player baseScug = null;
-            while(lowerScug != null) // get bottommost scug
-            {
-                baseScug = lowerScug;
-                lowerScug = lowerScug.onBack;
-            }
-            
-            // do social memory stuff
-            SocialMemory.Relationship orInitiateRelationship = player.State.socialMemory.GetOrInitiateRelationship(baseScug.abstractCreature.ID);
-            orInitiateRelationship.InfluenceLike(1f);
-            orInitiateRelationship.InfluenceTempLike(1f);
-            Custom.Log(new string[]
-            {
-                orInitiateRelationship.ToString()
-            });
-        }
 
         private void playerGraphicsCtorHook(On.PlayerGraphics.orig_ctor orig, PlayerGraphics self, PhysicalObject ow)
         {
@@ -333,32 +309,7 @@ namespace FieldTrip
         }
 
 
-        void AddItemsToPending(AbstractRoom room, SaveState save, bool eCell)
-        {
-            for (int n = 0; n < room.entities.Count; n++)
-            {
-                AbstractPhysicalObject obj = room.entities[n] as AbstractPhysicalObject;
-                if (obj != null && obj.type != AbstractPhysicalObject.AbstractObjectType.Creature && (eCell || obj.type != MoreSlugcatsEnums.AbstractObjectType.EnergyCell))
-                {
-                    save.pendingObjects.Add((obj as AbstractPhysicalObject).ToString());
-                    Debug.Log("SLUGPUP SAFARI: Saved item manually - " + obj.ToString());
-                }
-                
-            }
-        }
-        void AddCrittersToPending(AbstractRoom room, SaveState save, bool eCell)
-        {
-            for (int n = 0; n < room.entities.Count; n++)
-            {
-                AbstractCreature obj = room.entities[n] as AbstractCreature;
-                if (obj != null && obj.creatureTemplate.type != CreatureTemplate.Type.Slugcat)
-                {
-                    save.pendingFriendCreatures.Add(SaveState.AbstractCreatureToStringStoryWorld(obj));
-                    Debug.Log("SLUGPUP SAFARI: Saved critter manually - " + obj.ToString());
-                }
-                
-            }
-        }
+
 
 
         int moveFromHeart(Room room, int offset)
@@ -528,17 +479,17 @@ namespace FieldTrip
             bool shouldIIncrement = false;
             for (int n = 0; n < 2; n++)
             {
-                if (DoIHaveASlugNPCInThisGrasp(self, n) && (!(self.grasps[n].grabbed as Player).dead || self.CanIPutDeadSlugOnBack((self.grasps[n].grabbed as Player))))
+                Player heldPlayer = self.grasps[n].grabbed as Player;
+                if (DoIHaveASlugNPCInThisGrasp(self, n) && (!heldPlayer.dead || self.CanIPutDeadSlugOnBack(heldPlayer)))
                 {
                     if (self.input[0].pckp)
                     {
                         //confiscate item from slug in hand with grab + up
                         shouldIIncrement = true;
-                        if (self.input[0].y == 1 && (self.grasps[n].grabbed as Player).grasps[0] != null)
+                        if (self.input[0].y == 1 && heldPlayer.grasps[0] != null)
                         {
-                            Debug.Log("Confiscating " + (self.grasps[n].grabbed as Player).grasps[0].grabbed.ToString() + " from " + self.grasps[n].grabbed.ToString());
-                            (self.grasps[n].grabbed as Player).ReleaseGrasp(0);
-                            //(self.grasps[n].grabbed as Player).grasps[0].Release();
+                            Debug.Log("Confiscating " + heldPlayer.grasps[0].grabbed.ToString() + " from " + heldPlayer.ToString());
+                            heldPlayer.ReleaseGrasp(0);
                         }
                     }
                     break;
@@ -554,7 +505,6 @@ namespace FieldTrip
             {
                 self.spearOnBack.increment = false;
             }
-            //Debug.Log("PLAYER NUMBER: " + self.playerState.playerNumber + "'s GRAB UPDATE!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
 
             //THAT NPC CHECK MUST NOT BE MOVED EVER OR YOU WILL FEEL TRUE PAIN
             if (OptionsMenu.keepItemEnabledOption.GetValue() && OptionsMenu.itemPassingOption.GetValue() && !self.isNPC && self.onBack==null)
@@ -1058,7 +1008,7 @@ namespace FieldTrip
                             (room.abstractRoom.creatures[i].realizedCreature as Player).SuperHardSetPosition(coord + Custom.RNV());
                         }
                         else
-                            placeFriend(room.abstractRoom.creatures[i].realizedCreature, coord + Custom.RNV());
+                            PlaceFriend(room.abstractRoom.creatures[i].realizedCreature, coord + Custom.RNV());
                     }
                     if (debug)
                         Debug.Log("Slugpup Safari: Handled All Creatures");
@@ -1096,36 +1046,7 @@ namespace FieldTrip
 
             }
         }
-        void feedMyFriends(Room room)
-        {
-            Debug.Log("SLUGPUP SAFARI: feeding friends");
-            for (int m = 0; m < room.physicalObjects.Length; m++)
-            {
-                for (int n = 0; n < room.physicalObjects[m].Count; n++)
-                {
-                    AbstractPhysicalObject obj = room.physicalObjects[m][n].abstractPhysicalObject;
-                    if (obj.realizedObject == null || (obj.realizedObject is Player && !(obj.realizedObject as Player).isNPC))
-                    {
-                        continue;
-                    }
-                    if (obj.realizedObject is Player && (obj.realizedObject as Player).isNPC)
-                    {
-                        int foodToAdd = (obj.realizedObject as Player).MaxFoodInStomach - (obj.realizedObject as Player).CurrentFood;
-                        (obj.realizedObject as Player).SetMalnourished(false);
-                        (obj.realizedObject as Player).AddFood((int)Mathf.Max(0, foodToAdd));
-                    }
-                    
-                }
 
-            }
-        }
-        void placeFriend(Creature friend, Vector2 pos)
-        {
-            for(int i = 0; i < friend.bodyChunks.Count(); i++)
-            {
-                friend.bodyChunks[i].HardSetPosition(pos + Custom.RNV());
-            }
-        }
 
     }
 }

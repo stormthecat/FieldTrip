@@ -128,10 +128,8 @@ namespace FieldTrip
             {
                 for (int l = 0; l < self.room.game.Players.Count; l++)
                 {
-                    if (self.room.game.Players[l].realizedCreature != null)
-                    {
-                        SlugpupTumble(self.room.game.Players[l].realizedCreature as Player);
-                    }
+                    Creature creature = self.room.game.Players[l].realizedCreature;
+                    if (creature != null) SlugpupTumble(creature as Player);                        
                 }
             }
             orig(self, eu);
@@ -141,20 +139,23 @@ namespace FieldTrip
             // TODO: double check this
             if (self.manager.upcomingProcess == null && self.IsStorySession)
             {
-                if (self.GetStorySession.saveState.getFieldtripSaveVals().pendingObjectsBak != null)
-                    self.GetStorySession.saveState.pendingObjects = self.GetStorySession.saveState.getFieldtripSaveVals().pendingObjectsBak;
-                if (self.GetStorySession.saveState.getFieldtripSaveVals().pendingFriendsBak != null)
-                    self.GetStorySession.saveState.pendingFriendCreatures = self.GetStorySession.saveState.getFieldtripSaveVals().pendingFriendsBak;
+                SaveState saveState = self.GetStorySession.saveState;
+                if (saveState.getFieldtripSaveVals().pendingObjectsBak != null)
+                    saveState.pendingObjects = saveState.getFieldtripSaveVals().pendingObjectsBak;
+                if (saveState.getFieldtripSaveVals().pendingFriendsBak != null)
+                    saveState.pendingFriendCreatures = saveState.getFieldtripSaveVals().pendingFriendsBak;
             }
             orig(self);
         }
         private List<string> GrabSavedCreatures_onHook(On.SaveState.orig_GrabSavedCreatures orig, SaveState self, AbstractCreature player, WorldCoordinate atPos)
         {
+            // populate CWT
             self.getFieldtripSaveVals().pendingFriendsBak = new List<string>(self.pendingFriendCreatures);
             return orig(self, player, atPos);
         }
         private List<AbstractPhysicalObject> GrabSavedObjects_onHook(On.SaveState.orig_GrabSavedObjects orig, SaveState self, AbstractCreature player, WorldCoordinate atPos)
         {
+            // populate CWT
             self.getFieldtripSaveVals().pendingObjectsBak = new List<string>(self.pendingObjects);
             return orig(self, player, atPos);
         }
@@ -240,6 +241,28 @@ namespace FieldTrip
         }
         #endregion
         #region Misc
+        void AddCrittersToPending(AbstractRoom room, SaveState save, bool eCell)
+        {
+            for (int n = 0; n < room.entities.Count; n++)
+            {
+                if (room.entities[n] is AbstractCreature obj && obj.creatureTemplate.type != CreatureTemplate.Type.Slugcat)
+                {
+                    save.pendingFriendCreatures.Add(SaveState.AbstractCreatureToStringStoryWorld(obj));
+                    Debug.Log("SLUGPUP SAFARI: Saved critter manually - " + obj.ToString());
+                }
+            }
+        }
+        void AddItemsToPending(AbstractRoom room, SaveState save, bool eCell)
+        {
+            for (int n = 0; n < room.entities.Count; n++)
+            {
+                if (room.entities[n] is AbstractPhysicalObject obj && obj.type != AbstractPhysicalObject.AbstractObjectType.Creature && (eCell || obj.type != MoreSlugcatsEnums.AbstractObjectType.EnergyCell))
+                {
+                    save.pendingObjects.Add(obj.ToString());
+                    Debug.Log("SLUGPUP SAFARI: Saved item manually - " + obj.ToString());
+                }
+            }
+        }
         private void ConsumeStackForWarp(Player basePup)
         {
             StoryGameSession session = basePup.room.world.game.GetStorySession;
@@ -269,17 +292,18 @@ namespace FieldTrip
 
             if (basePup != null && session != null)
             {
-                if (basePup.spearOnBack?.spear != null)
+                if (DoIHaveASpearOnMyBack(basePup))
                     basePup.spearOnBack.DropSpear();
+
                 Player nextPup = basePup.slugOnBack?.slugcat;
                 if (nextPup != null || basePup.onBack != null)
                 {
                     if (session.getFieldtripstoryGameSessionVals().pupStack is null)
                         session.getFieldtripstoryGameSessionVals().pupStack = new List<Player>();
+
                     Debug.Log("SLUGPUP SAFARI: queueing for stack -> " + basePup.ToString());
                     session.getFieldtripstoryGameSessionVals().pupStack.Add(basePup);
-                    if (nextPup != null)
-                        GrabStackForWarp(nextPup);
+                    GrabStackForWarp(nextPup);
                 }
             }
         }
@@ -288,8 +312,16 @@ namespace FieldTrip
             //offset ensures coords are different
             int offset = 0;
             offset = moveFromHeart(room.world.GetAbstractRoom("MS_HEART").realizedRoom, offset);
-            offset = moveFromHeart(room.world.GetAbstractRoom("MS_CORE").realizedRoom, offset);
+            moveFromHeart(room.world.GetAbstractRoom("MS_CORE").realizedRoom, offset);
         }
+        void PlaceFriend(Creature friend, Vector2 pos)
+        {
+            for (int i = 0; i < friend.bodyChunks.Count(); i++)
+            {
+                friend.bodyChunks[i].HardSetPosition(pos + Custom.RNV());
+            }
+        }
+
         #endregion
     }
 }
