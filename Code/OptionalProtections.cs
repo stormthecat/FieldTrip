@@ -36,7 +36,9 @@ namespace FieldTrip
                 IL.Leech.Swim += LeechSwim_ilHook;
                 IL.Leech.Crawl += LeechCrawl_ilHook;
                 IL.Player.Stun += PlayerStun_ilHook;
-                
+                IL.Player.SlugOnBack.GraphicsModuleUpdated += SlugOnBackGraphicsModuleUpdated_ilHook;
+
+
             }
             catch (Exception ex)
             {
@@ -258,6 +260,26 @@ namespace FieldTrip
             catch (Exception e)
             {
                 base.Logger.LogError("PlayerStun_ilHook encountered an error : " + e);
+                throw;
+            }
+        }
+        private void SlugOnBackGraphicsModuleUpdated_ilHook(ILContext il)
+        {
+            try // dont unstick if stunned (when option is enabled of course)
+            {
+                ILCursor c = new ILCursor(il);
+                c.GotoNext(MoveType.After, i => i.MatchCallvirt<Creature>("get_Consious"));
+                c.Emit(OpCodes.Ldarg_0);
+                c.EmitDelegate<Func<bool, Player.SlugOnBack, bool>>((val, slugOnBack) =>
+                {
+                    if (!val && StunProtectionOptionEligible(slugOnBack))
+                        return true;
+                    return val;
+                });
+            }
+            catch (Exception e)
+            {
+                base.Logger.LogError("SlugOnBackGraphicsModuleUpdated_ilHook encountered an error : " + e);
                 throw;
             }
         }

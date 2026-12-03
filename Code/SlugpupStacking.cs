@@ -20,12 +20,16 @@ namespace FieldTrip
             On.PlayerGraphics.DrawSprites += PlayerGraphicsDrawSprite_onHook;
             On.Player.Update += PlayerUpdate_onHook;
             On.Player.SlugOnBack.SlugToBack += SlugToBack_onHook;
+            On.Player.SlugOnBack.Update += slugOnBackUpdateHook;
+            On.Player.SlugOnBack.SlugToHand += slugToHandHook;
+
         }
         public void BindStackingILHooks()
         {
             try
             {
                 IL.Player.SlugOnBack.ChangeOverlap += ChangeOverlap_ilHook;
+                IL.Player.SlugOnBack.Update += slugOnBackUpdateILHook;
 
             }
             catch (Exception ex)

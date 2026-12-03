@@ -1,0 +1,96 @@
+﻿using Mono.Cecil.Cil;
+using MonoMod.Cil;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using UnityEngine;
+using static FieldTrip.OptionCriterion;
+
+
+namespace FieldTrip
+{
+    public partial class FieldTripMain
+    {
+        public void BindMiscOnHooks()
+        {
+            On.Player.Grabability += playerGrababilityHook;
+
+        }
+        public void BindMiscILHooks()
+        {
+            try
+            {
+                IL.PlayerGraphics.ctor += PlayerGraphicsCtor_ilHook; // fix for a jolly coop bug
+
+                IL.PlayerGraphics.DrawSprites += WorldsFunniest_ilHook; // beeeg brain
+
+            }
+            catch (Exception ex)
+            {
+                Debug.Log(string.Format("Slugpup Safari: Misc IL ran into an init error", ex));
+                base.Logger.LogError(ex);
+            }
+        }
+        #region On Hooks
+
+        #endregion
+        #region IL Hooks
+        private void PlayerGraphicsCtor_ilHook(ILContext il)
+        {
+            try
+            {
+                ILCursor c = new ILCursor(il);
+                c.GotoNext(MoveType.After,
+                    x => x.MatchLdarg(0),
+                    x => x.MatchLdfld<PlayerGraphics>("player"),
+                    x => x.MatchCallvirt<Player>("get_playerState"),
+                    x => x.MatchLdfld<PlayerState>("playerNumber"),
+                    x => x.Match(OpCodes.Brtrue_S));
+                c.Index--;
+                c.Emit(OpCodes.Ldarg_0);
+                c.EmitDelegate<Func<int, PlayerGraphics, bool>>((val, graphicsModule) =>
+                {
+                    Player player = graphicsModule?.player;
+                    if (player != null && player.isNPC)
+                        return true;
+                    return val != 0;
+                });
+
+            }
+            catch (Exception e)
+            {
+                base.Logger.LogError("playerGraphicsCtorILHook encountered an error : " + e);
+                throw;
+            }
+        }
+        private void WorldsFunniest_ilHook(ILContext il)
+        {
+            // make head big cause funny
+            try
+            {
+                ILCursor c = new ILCursor(il);
+                c.GotoNext(MoveType.After, i => i.MatchMul(),
+                    i => i.MatchAdd(),
+                    i => i.MatchMul());
+                c.EmitDelegate<Func<float, float>>((val) =>
+                {
+                    if (OptionsMenu.bigHeadModeOption.GetValue())
+                        return val * 2;
+                    else
+                        return val;
+                });
+            }
+            catch (Exception e)
+            {
+                base.Logger.LogError("fun cancelled : " + e);
+                throw;
+            }
+        }
+        #endregion
+        #region Misc
+
+        #endregion
+    }
+}

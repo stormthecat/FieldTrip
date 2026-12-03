@@ -16,6 +16,9 @@ namespace FieldTrip
         {
             On.Player.CanIPickThisUp += canIPickThisUpdate;
             On.MoreSlugcats.SlugNPCAI.PassingGrab += passingGrabHook;
+            On.Player.GrabUpdate += grabUpdateHook;
+            On.MoreSlugcats.SlugNPCAI.Update += SlugNPCUpdateHook_On;
+
         }
         public void BindItemPassingILHooks()
         {
@@ -23,6 +26,8 @@ namespace FieldTrip
             {
                 IL.PlayerGraphics.MSCUpdate += playerGraphicsMSCUpdateHook;
                 IL.Player.GrabUpdate += grabUpdateILHook;
+                IL.MoreSlugcats.SlugNPCAI.Update += SlugNPCUpdateHook;
+                IL.MoreSlugcats.SlugNPCAI.Move += slugNPCMoveHook;
 
             }
             catch (Exception ex)

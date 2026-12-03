@@ -63,13 +63,14 @@ namespace FieldTrip
                 return;
             }
             this.initialized = true;
+
             BindStackingOnHooks();
             BindWarpingOnHooks();
             BindProtectionsOnHooks();
             BindItemPassingOnHooks();
-            On.Player.SlugOnBack.Update += slugOnBackUpdateHook;
-            On.Player.GrabUpdate += grabUpdateHook;
-            On.Player.SlugOnBack.SlugToHand += slugToHandHook;
+            BindMiscOnHooks();
+            BindSpriteLayeringOnHooks();
+
             this.optionsMenuInstance = new OptionsMenu(this);
             try
             {
@@ -81,31 +82,14 @@ namespace FieldTrip
                 base.Logger.LogError(ex);
             }
 
-            On.MoreSlugcats.SlugNPCAI.Update += SlugNPCUpdateHook_On;
-            On.PlayerGraphics.Update += playerGraphicsUpdateHook;
-            On.PlayerGraphics.InitiateSprites += playerGraphicsInitSpritesHook;
-            On.PlayerGraphics.AddToContainer += playerAddToContainerHook;
-            On.PlayerGraphics.ctor += playerGraphicsCtorHook;
-            On.Player.Grabability += playerGrababilityHook;
-
-            
-
             try
             {
                 BindStackingILHooks();
                 BindWarpingILHooks();
                 BindProtectionsILHooks();
                 BindItemPassingILHooks();
-                IL.MoreSlugcats.SlugNPCAI.Update += SlugNPCUpdateHook;
-                IL.MoreSlugcats.SlugNPCAI.Move += slugNPCMoveHook;
-                IL.Player.SlugOnBack.Update += slugOnBackUpdateILHook;
-
-                IL.PlayerGraphics.DrawSprites += worldsFunniestILHook;
-
-                IL.Player.SlugOnBack.GraphicsModuleUpdated += graphicsModuleUpdatedILHook;
-                IL.PlayerGraphics.ctor += playerGraphicsCtorILHook;
-                //IL.PlayerGraphics.InitiateSprites += playerInitSpritesILHook;
-
+                BindMiscILHooks();
+                BindSpriteLayeringILHooks();
             }
             catch (Exception ex)
             {
@@ -113,11 +97,11 @@ namespace FieldTrip
                 base.Logger.LogError(ex);
             }
 
-            //IDetours
+            // IDetours
             try
             {
                 IDetour isVisible = new Hook(
-                    typeof(Player).GetMethod("get_VisibilityBonus", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance), isVisibleHook);
+                    typeof(Player).GetMethod("get_VisibilityBonus", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance), IsVisible_Patch);
 
             }
             catch (Exception ex)
@@ -127,15 +111,10 @@ namespace FieldTrip
             }
         }
 
-        public float isVisibleHook(Func<Player, float> orig_IsVisible, Player self)
+        public float IsVisible_Patch(Func<Player, float> orig_IsVisible, Player self)
         {
-            //Debug.Log("IS VISIBLE?");
             float defVal = orig_IsVisible(self);
-            if (self?.onBack != null)
-            {
-                return self.onBack.VisibilityBonus;
-            }
-            return defVal;
+            return (self?.onBack != null) ? self.onBack.VisibilityBonus : defVal;
         }
         private Player.ObjectGrabability playerGrababilityHook(On.Player.orig_Grabability orig, Player self, PhysicalObject obj)
         {
@@ -174,7 +153,7 @@ namespace FieldTrip
             }
         }
 
-        private void playerAddToContainerHook(On.PlayerGraphics.orig_AddToContainer orig, PlayerGraphics self, RoomCamera.SpriteLeaser sLeaser, RoomCamera rCam, FContainer newContatiner)
+        private void playerGraphicsAddToContainerHook(On.PlayerGraphics.orig_AddToContainer orig, PlayerGraphics self, RoomCamera.SpriteLeaser sLeaser, RoomCamera rCam, FContainer newContatiner)
         {
             orig(self, sLeaser, rCam, newContatiner);
             if (sLeaser.sprites[0].container is null)
@@ -210,106 +189,10 @@ namespace FieldTrip
         private void playerGraphicsUpdateHook(On.PlayerGraphics.orig_Update orig, PlayerGraphics self)
         {
             orig(self);
-            /*Player player = self.owner as Player;
-            if (player != null && player.isCamo && player.isNPC)
-            {
-                if(self.lightSource is null)
-                    self.lightSource = new LightSource(player.mainBodyChunk.pos, false, Color.Lerp(new Color(1f, 1f, 1f), (ModManager.MSC && player.SlugCatClass == MoreSlugcatsEnums.SlugcatStatsName.Slugpup) ? player.ShortCutColor() : PlayerGraphics.SlugcatColor(self.CharacterForColor), 0.8f), player);
-                self.lightSource.color = Color.Lerp(new Color(1f, 1f, 1f), (ModManager.MSC && player.SlugCatClass == MoreSlugcatsEnums.SlugcatStatsName.Slugpup) ? player.ShortCutColor() : PlayerGraphics.SlugcatColor(self.CharacterForColor), 0.8f);
-                self.lightSource.HardSetRad(5f);
-                self.lightSource.HardSetAlpha(1f);
-            }*/
             Player player = self?.owner as Player;
             GraphicsModule onBack = player?.slugOnBack?.slugcat?.graphicsModule;
             self.AddObjectToInternalContainer(onBack, 0);
         }
-
-
-
-
-        private void playerGraphicsCtorILHook(ILContext il)
-        {
-            try
-            {
-                ILCursor c = new ILCursor(il);
-                c.GotoNext(MoveType.After,
-                    x => x.MatchLdarg(0),
-                    x => x.MatchLdfld<PlayerGraphics>("player"),
-                    x => x.MatchCallvirt<Player>("get_playerState"),
-                    x => x.MatchLdfld<PlayerState>("playerNumber"),
-                    x => x.Match(OpCodes.Brtrue_S));
-                c.Index--;
-                c.Emit(OpCodes.Ldarg_0);
-                c.EmitDelegate<Func<int, PlayerGraphics, bool>>((val, graphicsModule) =>
-                {
-                    Player player = graphicsModule?.player;
-                    if (player != null && player.isNPC)
-                        return true;
-                    return val != 0;
-                });
-
-            }
-            catch (Exception e)
-            {
-                base.Logger.LogError("playerGraphicsCtorILHook encountered an error : " + e);
-                throw;
-            }
-        }
-
-        
-
-
-        private void graphicsModuleUpdatedILHook(ILContext il)
-        {
-            try
-            {
-                ILCursor c = new ILCursor(il);
-                c.GotoNext(MoveType.After, i => i.MatchCallvirt<Creature>("get_Consious"));
-                c.Emit(OpCodes.Ldarg_0);
-                c.EmitDelegate<Func<bool, Player.SlugOnBack, bool>>((val, slugOnBack) =>
-                {
-                    if (!val && !slugOnBack.slugcat.dead && OptionsMenu.stunProtectionOption.GetValue())
-                        return true;
-                    return val;
-                });
-
-            }
-            catch (Exception e)
-            {
-                base.Logger.LogError("graphicsModuleUpdatedILHook encountered an error : " + e);
-                throw;
-            }
-        }
-
-
-        private void worldsFunniestILHook(ILContext il)
-        {
-            // /j stuff
-            try
-            {
-                ILCursor s = new ILCursor(il);
-                Func<Instruction, bool>[] array = new Func<Instruction, bool>[3];
-                array[0] = ((Instruction i) => i.MatchMul());
-                array[1] = ((Instruction i) => i.MatchAdd());
-                array[2] = ((Instruction i) => i.MatchMul());
-                s.GotoNext(MoveType.After, array);
-                s.EmitDelegate<Func<float, float>>((val) =>
-                {
-                    if (OptionsMenu.bigHeadModeOption.GetValue())
-                        return val * 2;
-                    else
-                        return val;
-                });
-            }
-            catch (Exception e)
-            {
-                base.Logger.LogError("fun cancelled : " + e);
-                throw;
-            }
-        }
-
-
-
 
 
         int moveFromHeart(Room room, int offset)
@@ -1041,12 +924,8 @@ namespace FieldTrip
                         offset++;
                         obj.Move(new WorldCoordinate(room.abstractRoom.index, Mathf.RoundToInt(pos.x) + offset, Mathf.RoundToInt(pos.y), -1));
                     }
-
                 }
-
             }
         }
-
-
     }
 }

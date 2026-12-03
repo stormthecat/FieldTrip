@@ -109,6 +109,10 @@ namespace FieldTrip
             Player player = creature as Player;
             return OptionsMenu.killzoneProtectionOption.GetValue() && player?.onBack != null;
         }
+        public static bool StunProtectionOptionEligible(Player.SlugOnBack slugOnBack)
+        {
+            return !slugOnBack.slugcat.dead && OptionsMenu.stunProtectionOption.GetValue();
+        }
         public static bool KeepItemEnabledOptionEligible(PhysicalObject obj)
         {
             return obj != null && OptionsMenu.keepItemEnabledOption.GetValue() && 
