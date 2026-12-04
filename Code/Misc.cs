@@ -1,5 +1,6 @@
 ﻿using Mono.Cecil.Cil;
 using MonoMod.Cil;
+using RWCustom;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -90,7 +91,13 @@ namespace FieldTrip
         }
         #endregion
         #region Misc
-
+        void SetSlugWithFullTummy(Player player, Vector2 coord)
+        {
+            int foodToAdd = player.MaxFoodInStomach - player.CurrentFood;
+            player.SetMalnourished(false);
+            player.AddFood((int)Mathf.Max(0, foodToAdd));
+            player.SuperHardSetPosition(coord + Custom.RNV());
+        }
         #endregion
     }
 }

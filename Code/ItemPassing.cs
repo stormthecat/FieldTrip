@@ -52,6 +52,40 @@ namespace FieldTrip
 
         #endregion
         #region Misc
+        bool IsUpPressed(Player player)
+        {
+            int playerNumber = player.playerState.playerNumber;
+            if (player.input[0].controllerType == Options.ControlSetup.Preset.KeyboardSinglePlayer || player.input[0].controllerType == Options.ControlSetup.Preset.None)
+            {
+                if (Input.GetKey(OptionsMenu.upInputKBOption.GetValue()))
+                    return true;
+            }
+            return Custom.rainWorld.options.controls[playerNumber].gamePadNumber switch
+            {
+                (0) => Input.GetKey(OptionsMenu.upInputController1Option.GetValue()),
+                (1) => Input.GetKey(OptionsMenu.upInputController2Option.GetValue()),
+                (2) => Input.GetKey(OptionsMenu.upInputController3Option.GetValue()),
+                (3) => Input.GetKey(OptionsMenu.upInputController4Option.GetValue()),
+                _ => false,
+            };
+        }
+        bool IsDownPressed(Player player)
+        {
+            int playerNumber = player.playerState.playerNumber;
+            if (player.input[0].controllerType == Options.ControlSetup.Preset.KeyboardSinglePlayer || player.input[0].controllerType == Options.ControlSetup.Preset.None)
+            {
+                if (Input.GetKey(OptionsMenu.downInputKBOption.GetValue()))
+                    return true;
+            }
+            return Custom.rainWorld.options.controls[playerNumber].gamePadNumber switch
+            {
+                (0) => Input.GetKey(OptionsMenu.downInputController1Option.GetValue()),
+                (1) => Input.GetKey(OptionsMenu.downInputController2Option.GetValue()),
+                (2) => Input.GetKey(OptionsMenu.downInputController3Option.GetValue()),
+                (3) => Input.GetKey(OptionsMenu.downInputController4Option.GetValue()),
+                _ => false,
+            };
+        }
         public void ReceiveSnack(Player player)
         {
             if (player?.AI == null || player.onBack == null) // early return if conditions not met

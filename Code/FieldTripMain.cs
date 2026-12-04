@@ -142,17 +142,6 @@ namespace FieldTrip
             }
         }
 
-        private void changeOverlapHook(On.Player.SlugOnBack.orig_ChangeOverlap orig, Player.SlugOnBack self, bool newOverlap)
-        {
-            self.slugcat.CollideWithObjects = newOverlap;
-            self.slugcat.canBeHitByWeapons = newOverlap;
-            self.slugcat.onBack = (newOverlap ? null : self.owner);
-            if (self.slugcat.graphicsModule == null || self.owner.room == null)
-            {
-                return;
-            }
-        }
-
         private void playerGraphicsAddToContainerHook(On.PlayerGraphics.orig_AddToContainer orig, PlayerGraphics self, RoomCamera.SpriteLeaser sLeaser, RoomCamera rCam, FContainer newContatiner)
         {
             orig(self, sLeaser, rCam, newContatiner);
@@ -362,37 +351,37 @@ namespace FieldTrip
             bool shouldIIncrement = false;
             for (int n = 0; n < 2; n++)
             {
-                Player heldPlayer = self.grasps[n].grabbed as Player;
-                if (DoIHaveASlugNPCInThisGrasp(self, n) && (!heldPlayer.dead || self.CanIPutDeadSlugOnBack(heldPlayer)))
+                if (DoIHaveASlugNPCInThisGrasp(self, n))
                 {
-                    if (self.input[0].pckp)
+                    Player heldPlayer = self.grasps[n].grabbed as Player; // self.grasps[n] can be null, hence the nested if statements
+                    if (!heldPlayer.dead || self.CanIPutDeadSlugOnBack(heldPlayer))
                     {
-                        //confiscate item from slug in hand with grab + up
-                        shouldIIncrement = true;
-                        if (self.input[0].y == 1 && heldPlayer.grasps[0] != null)
+                        if (self.input[0].pckp)
                         {
-                            Debug.Log("Confiscating " + heldPlayer.grasps[0].grabbed.ToString() + " from " + heldPlayer.ToString());
-                            heldPlayer.ReleaseGrasp(0);
+                            //confiscate item from slug in hand with grab + up
+                            shouldIIncrement = true;
+                            if (self.input[0].y == 1 && heldPlayer.grasps[0] != null)
+                            {
+                                Debug.Log("Confiscating " + heldPlayer.grasps[0].grabbed.ToString() + " from " + heldPlayer.ToString());
+                                heldPlayer.ReleaseGrasp(0);
+                            }
                         }
+                        break;
                     }
-                    break;
                 }
             }
             orig(self, eu);
             //grab counter stuff
             if (self.slugOnBack != null && !self.slugOnBack.increment && shouldIIncrement)
-            {
                 self.slugOnBack.increment = true;
-            }
             if(self.spearOnBack != null && AmIASlugpupOnHead(self))
-            {
                 self.spearOnBack.increment = false;
-            }
 
             //THAT NPC CHECK MUST NOT BE MOVED EVER OR YOU WILL FEEL TRUE PAIN
+            // TODO: make item passing work for non npcs and clean up this check
             if (OptionsMenu.keepItemEnabledOption.GetValue() && OptionsMenu.itemPassingOption.GetValue() && !self.isNPC && self.onBack==null)
             {
-                if (isUpPressed(self))
+                if (IsUpPressed(self))
                 {
                     //Debug.Log("-----PLAYER NUMBER: " + self.playerState.playerNumber + "'s Pass up counter: " + self.getFieldtripPlayerVals().moveItemCounter);
                     //recursively move items upwards, starting at the top
@@ -400,14 +389,14 @@ namespace FieldTrip
                     //only pass if next slug has a free hand
                     //check main hand and then backspear
                     //Debug.Log("Up Pressed!");
-                    if(self.getFieldtripPlayerVals().moveItemCounter>5)
+                    if(self.getFieldtripPlayerVals().moveItemCounter > 5)
                     {
                         self.getFieldtripPlayerVals().moveItemCounter = 0;
                         moveItemsUp(self);
                     }
                     self.getFieldtripPlayerVals().moveItemCounter++;
                 }
-                else if (isDownPressed(self))
+                else if (IsDownPressed(self))
                 {
                     //move items downwards, starting at the bottom
                     //must only affect player and npcs, not other players
@@ -456,13 +445,13 @@ namespace FieldTrip
         void moveItemsUp(Player curr)
         {
             Player next = getPassCandidate(curr);
-            //Debug.Log("Current slug: " + curr.ToString() + " Next slug: " + next.ToString());
             if (next == null)
                 return;
+
             moveItemsUp(next);
+
             if (next.grasps[0] == null && (!next.isNPC || !DoIHaveASpearOnMyBack(next)))
             {
-                //Debug.Log("Current slug: " + curr.ToString() + " Next slug: " + next.ToString());
                 if (curr.grasps[0] != null)
                 {
                     PhysicalObject obj = curr.grasps[0].grabbed;
@@ -493,60 +482,7 @@ namespace FieldTrip
             else
                 return slug.slugOnBack.slugcat;
         }
-        bool isUpPressed(Player player)
-        {
-            int playerNumber = player.playerState.playerNumber;
-            bool isPressed = false;
-            if (player.input[0].controllerType == Options.ControlSetup.Preset.KeyboardSinglePlayer || player.input[0].controllerType == Options.ControlSetup.Preset.None)
-            {
-                isPressed = Input.GetKey(OptionsMenu.upInputKBOption.GetValue());
-            }
-            int gamePadNumber = Custom.rainWorld.options.controls[playerNumber].gamePadNumber;
-            switch (gamePadNumber)
-            {
-                case(0):
-                    //Debug.Log(Input.GetKey(OptionsMenu.upInputController1.Value));
-                    return isPressed || Input.GetKey(OptionsMenu.upInputController1Option.GetValue());
-                case (1):
-                    //Debug.Log(Input.GetKey(OptionsMenu.upInputController2.Value));
-                    return (isPressed || Input.GetKey(OptionsMenu.upInputController2Option.GetValue()));
-                case (2):
-                    //Debug.Log(Input.GetKey(OptionsMenu.upInputController3.Value));
-                    return isPressed || Input.GetKey(OptionsMenu.upInputController3Option.GetValue());
-                case (3):
-                    //Debug.Log(Input.GetKey(OptionsMenu.upInputController4.Value));
-                    return isPressed || Input.GetKey(OptionsMenu.upInputController4Option.GetValue());
-                default:
-                    return isPressed;
-            }
-        }
-        bool isDownPressed(Player player)
-        {
-            int playerNumber = player.playerState.playerNumber;
-            bool isPressed = false;
-            if (player.input[0].controllerType == Options.ControlSetup.Preset.KeyboardSinglePlayer || player.input[0].controllerType == Options.ControlSetup.Preset.None)
-            {
-                isPressed = Input.GetKey(OptionsMenu.downInputKBOption.GetValue());
-            }
-            int gamePadNumber = Custom.rainWorld.options.controls[playerNumber].gamePadNumber;
-            switch (gamePadNumber)
-            {
-                case (0):
-                    //Debug.Log(Input.GetKey(OptionsMenu.upInputController1.Value));
-                    return isPressed || Input.GetKey(OptionsMenu.downInputController1Option.GetValue());
-                case (1):
-                    //Debug.Log(Input.GetKey(OptionsMenu.upInputController2.Value));
-                    return (isPressed || Input.GetKey(OptionsMenu.downInputController2Option.GetValue()));
-                case (2):
-                    //Debug.Log(Input.GetKey(OptionsMenu.upInputController3.Value));
-                    return isPressed || Input.GetKey(OptionsMenu.downInputController3Option.GetValue());
-                case (3):
-                    //Debug.Log(Input.GetKey(OptionsMenu.upInputController4.Value));
-                    return isPressed || Input.GetKey(OptionsMenu.downInputController4Option.GetValue());
-                default:
-                    return isPressed;
-            }
-        }
+
 
 
         private void slugToHandHook(On.Player.SlugOnBack.orig_SlugToHand orig, Player.SlugOnBack self, bool eu)
@@ -863,8 +799,9 @@ namespace FieldTrip
                     
                     for (int i = 0; i < room.abstractRoom.creatures.Count; i++)
                     {
+                        AbstractCreature abstractCrit = room.abstractRoom.creatures[i];
                         //skip player
-                        if (room.abstractRoom.creatures[i].creatureTemplate.type == CreatureTemplate.Type.Slugcat)
+                        if (abstractCrit.creatureTemplate.type == CreatureTemplate.Type.Slugcat)
                             continue;
 
                         Vector2 temp = coord + Custom.RNV();
@@ -872,23 +809,19 @@ namespace FieldTrip
 
                         //set location
                         if (debug)
-                            Debug.Log("Slugpup Safari: >>>>> Moving " + room.abstractRoom.creatures[i].ToString() + " to " + room.ToWorldCoordinate(intCoord).ToString());
-                        room.abstractRoom.creatures[i].pos = room.ToWorldCoordinate(intCoord);
+                            Debug.Log("Slugpup Safari: >>>>> Moving " + abstractCrit.ToString() + " to " + room.ToWorldCoordinate(intCoord).ToString());
+                        abstractCrit.pos = room.ToWorldCoordinate(intCoord);
                         coord[1] += 1f;
                         //realize if not realized
-                        if (room.abstractRoom.creatures[i].realizedCreature == null)
+                        if (abstractCrit.realizedCreature == null)
                         {
                             if (debug)
-                                Debug.Log("Slugpup Safari: >>>>> SPAWNING " + room.abstractRoom.creatures[i].ToString());
-                            room.abstractRoom.creatures[i].Realize();
+                                Debug.Log("Slugpup Safari: >>>>> SPAWNING " + abstractCrit.ToString());
+                            abstractCrit.Realize();
                         }
-
-                        if ((room.abstractRoom.creatures[i].realizedCreature is Player) && (room.abstractRoom.creatures[i].realizedCreature as Player).isNPC)
+                        if (abstractCrit.realizedCreature is Player realizedSlug && realizedSlug.isNPC)
                         {
-                            int foodToAdd = (room.abstractRoom.creatures[i].realizedCreature as Player).MaxFoodInStomach - (room.abstractRoom.creatures[i].realizedCreature as Player).CurrentFood;
-                            (room.abstractRoom.creatures[i].realizedCreature as Player).SetMalnourished(false);
-                            (room.abstractRoom.creatures[i].realizedCreature as Player).AddFood((int)Mathf.Max(0, foodToAdd));
-                            (room.abstractRoom.creatures[i].realizedCreature as Player).SuperHardSetPosition(coord + Custom.RNV());
+                            SetSlugWithFullTummy(realizedSlug, coord);
                         }
                         else
                             PlaceFriend(room.abstractRoom.creatures[i].realizedCreature, coord + Custom.RNV());
@@ -912,12 +845,10 @@ namespace FieldTrip
                     {
                         continue;
                     }
-                    if(obj.realizedObject is Player && (obj.realizedObject as Player).isNPC)
+
+                    if(obj.realizedObject is Player realizedSlug && realizedSlug.isNPC)
                     {
-                        int foodToAdd = (obj.realizedObject as Player).MaxFoodInStomach - (obj.realizedObject as Player).CurrentFood;
-                        (obj.realizedObject as Player).SetMalnourished(false);
-                        (obj.realizedObject as Player).AddFood((int)Mathf.Max(0, foodToAdd));
-                        (obj.realizedObject as Player).SuperHardSetPosition(pos+Custom.RNV());
+                        SetSlugWithFullTummy(realizedSlug, pos);
                     }
                     else
                     {
