@@ -52,6 +52,13 @@ namespace FieldTrip
 
         #endregion
         #region Misc
+        Player GetPassCandidate(Player slug)
+        {
+            if (DoIHaveAPlayerSlugOnMyBack(slug) && !OptionsMenu.playerItemMovingOption.GetValue())
+                return GetPassCandidate(slug.slugOnBack.slugcat);
+            else
+                return slug?.slugOnBack?.slugcat;
+        }
         bool IsUpPressed(Player player)
         {
             int playerNumber = player.playerState.playerNumber;

@@ -52,7 +52,7 @@ namespace FieldTrip
             orig(self, eu);
             //TODO: CLEAN THIS UP
             if (self.room.game.GetStorySession.saveState.deathPersistentSaveData.altEnding && !self.triggeredBoss && !self.endingTriggered && self.counter == 1)
-                spawnMyFriends(self.room, new Vector2(2700f, 500f));
+                SpawnMyFriends(self.room, new Vector2(2700f, 500f));
 
         }
         private void RivEnding_onHook(On.MoreSlugcats.MSCRoomSpecificScript.SL_AI_Behavior.orig_Update orig, MSCRoomSpecificScript.SL_AI_Behavior self, bool eu)
@@ -72,7 +72,7 @@ namespace FieldTrip
             string oldroom = SaveState.forcedEndRoomToAllowwSave;
             SaveState.forcedEndRoomToAllowwSave = self.room.abstractRoom.name;
             orig(self, eu);
-            spawnMyFriends(self.room, new Vector2(540f, 147f));
+            SpawnMyFriends(self.room, new Vector2(540f, 147f));
             SaveState.forcedEndRoomToAllowwSave = oldroom;
         }
         private void Bitterstart_onHook(On.MoreSlugcats.MSCRoomSpecificScript.MS_bitterstart.orig_Update orig, MSCRoomSpecificScript.MS_bitterstart self, bool eu)
@@ -321,7 +321,53 @@ namespace FieldTrip
                 friend.bodyChunks[i].HardSetPosition(pos + Custom.RNV());
             }
         }
+        void SpawnMyFriends(Room room, Vector2 coord)
+        {
+            //Debug.Log("SLUGPUP SAFARI: Spawn my friends coords: " + coord.ToString());
+            bool debug = RainWorld.ShowLogs;
+            AbstractCreature firstAlivePlayer = room.game.FirstAlivePlayer;
+            if (room.game.Players.Count > 0 && firstAlivePlayer != null && firstAlivePlayer.realizedCreature != null && firstAlivePlayer.realizedCreature.room == room)
+            {
+                Player player = firstAlivePlayer.realizedCreature as Player;
+                if (room.game.GetStorySession.saveState.denPosition == room.abstractRoom.name && room.world.rainCycle.timer < 400)
+                {
+                    if (debug)
+                        Debug.Log("Slugpup Safari: Handling Saved Creatures");
 
+                    for (int i = 0; i < room.abstractRoom.creatures.Count; i++)
+                    {
+                        AbstractCreature abstractCrit = room.abstractRoom.creatures[i];
+                        //skip player
+                        if (abstractCrit.creatureTemplate.type == CreatureTemplate.Type.Slugcat)
+                            continue;
+
+                        Vector2 temp = coord + Custom.RNV();
+                        IntVector2 intCoord = new IntVector2(Mathf.RoundToInt(temp.x), Mathf.RoundToInt(temp.y));
+
+                        //set location
+                        if (debug)
+                            Debug.Log("Slugpup Safari: >>>>> Moving " + abstractCrit.ToString() + " to " + room.ToWorldCoordinate(intCoord).ToString());
+                        abstractCrit.pos = room.ToWorldCoordinate(intCoord);
+                        coord[1] += 1f;
+                        //realize if not realized
+                        if (abstractCrit.realizedCreature == null)
+                        {
+                            if (debug)
+                                Debug.Log("Slugpup Safari: >>>>> SPAWNING " + abstractCrit.ToString());
+                            abstractCrit.Realize();
+                        }
+                        if (abstractCrit.realizedCreature is Player realizedSlug && realizedSlug.isNPC)
+                        {
+                            SetSlugWithFullTummy(realizedSlug, coord);
+                        }
+                        else
+                            PlaceFriend(room.abstractRoom.creatures[i].realizedCreature, coord + Custom.RNV());
+                    }
+                    if (debug)
+                        Debug.Log("Slugpup Safari: Handled All Creatures");
+                }
+            }
+        }
         #endregion
     }
 }

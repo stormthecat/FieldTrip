@@ -16,7 +16,7 @@ namespace FieldTrip
     {
         public void BindMiscOnHooks()
         {
-            On.Player.Grabability += playerGrababilityHook;
+            On.Player.Grabability += PlayerGrabability_onHook;
 
         }
         public void BindMiscILHooks()
@@ -35,7 +35,18 @@ namespace FieldTrip
             }
         }
         #region On Hooks
-
+        private Player.ObjectGrabability PlayerGrabability_onHook(On.Player.orig_Grabability orig, Player self, PhysicalObject obj)
+        {   //Should be able to pick up and carry adult slugNPCs
+            Player.ObjectGrabability defVal = orig(self, obj);
+            if (obj is Player playerObj)
+            {
+                if (playerObj.isNPC && playerObj.playerState.forceFullGrown)
+                {
+                    return Player.ObjectGrabability.BigOneHand;
+                }
+            }
+            return defVal;
+        }
         #endregion
         #region IL Hooks
         private void PlayerGraphicsCtor_ilHook(ILContext il)

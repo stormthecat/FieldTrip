@@ -116,74 +116,6 @@ namespace FieldTrip
             float defVal = orig_IsVisible(self);
             return (self?.onBack != null) ? self.onBack.VisibilityBonus : defVal;
         }
-        private Player.ObjectGrabability playerGrababilityHook(On.Player.orig_Grabability orig, Player self, PhysicalObject obj)
-        {
-            Player.ObjectGrabability defVal = orig(self, obj);
-            Player playerObj = obj as Player;
-            if(playerObj != null)
-            {
-                if(playerObj.isNPC && playerObj.playerState.forceFullGrown)
-                {
-                    return Player.ObjectGrabability.BigOneHand;
-                }
-            }
-            return defVal;
-        }
-
-
-
-        private void playerGraphicsCtorHook(On.PlayerGraphics.orig_ctor orig, PlayerGraphics self, PhysicalObject ow)
-        {
-            orig(self, ow);
-            if (self.internalContainerObjects is null)
-            {
-                Debug.Log("SLUGPUP SAFARI: pGraphics internal objects is null, creating a new list");
-                self.internalContainerObjects = new List<GraphicsModule.ObjectHeldInInternalContainer>();
-            }
-        }
-
-        private void playerGraphicsAddToContainerHook(On.PlayerGraphics.orig_AddToContainer orig, PlayerGraphics self, RoomCamera.SpriteLeaser sLeaser, RoomCamera rCam, FContainer newContatiner)
-        {
-            orig(self, sLeaser, rCam, newContatiner);
-            if (sLeaser.sprites[0].container is null)
-            {
-                //Debug.Log("SLUGPUP SAFARI: NULL index 0 container");
-                return;
-            }
-            int sluppyIndex = sLeaser.getFieldtripSpriteLeaserVals().sluppyContainerIndex;
-            if (sluppyIndex < 0)
-            {
-                base.Logger.LogError("No sluppy container found");
-            }
-            sLeaser.sprites[0].container.AddChild(sLeaser.containers[sluppyIndex]);
-            sLeaser.containers[sluppyIndex].MoveBehindOtherNode(sLeaser.sprites[0]);
-        }
-
-        private void playerGraphicsInitSpritesHook(On.PlayerGraphics.orig_InitiateSprites orig, PlayerGraphics self, RoomCamera.SpriteLeaser sLeaser, RoomCamera rCam)
-        {
-            //container for sluppies
-            FContainer sluppyContainer = new FContainer();
-            if (sLeaser.containers == null)
-                sLeaser.containers = new FContainer[0];
-            sLeaser.getFieldtripSpriteLeaserVals().sluppyContainerIndex = sLeaser.containers.Length;
-            Array.Resize(ref sLeaser.containers, sLeaser.containers.Length + 1);
-            sLeaser.containers[sLeaser.containers.Length - 1] = sluppyContainer;
-
-            orig(self, sLeaser, rCam);
-
-            self.getFieldtripPlayerGraphicsVals().sLeaser = sLeaser;
-        }
-
-
-        private void playerGraphicsUpdateHook(On.PlayerGraphics.orig_Update orig, PlayerGraphics self)
-        {
-            orig(self);
-            Player player = self?.owner as Player;
-            GraphicsModule onBack = player?.slugOnBack?.slugcat?.graphicsModule;
-            self.AddObjectToInternalContainer(onBack, 0);
-        }
-
-
         int moveFromHeart(Room room, int offset)
         {
             for (int i = 0; i < room.abstractRoom.entities.Count; i++)
@@ -405,7 +337,7 @@ namespace FieldTrip
                     if (self.getFieldtripPlayerVals().moveItemCounter > 5)
                     {
                         self.getFieldtripPlayerVals().moveItemCounter = 0;
-                        Player curr = getPassCandidate(self);
+                        Player curr = GetPassCandidate(self);
                         Player next = self;
                         while (curr!=null)
                         {
@@ -431,7 +363,7 @@ namespace FieldTrip
                                 }
                             }
                             next = curr;
-                            curr = getPassCandidate(curr);
+                            curr = GetPassCandidate(curr);
                         }
                     }
                     self.getFieldtripPlayerVals().moveItemCounter++;
@@ -444,7 +376,7 @@ namespace FieldTrip
         }
         void moveItemsUp(Player curr)
         {
-            Player next = getPassCandidate(curr);
+            Player next = GetPassCandidate(curr);
             if (next == null)
                 return;
 
@@ -473,17 +405,6 @@ namespace FieldTrip
             }
             
         }
-        Player getPassCandidate(Player slug)
-        {
-            if (!DoIHaveASlugOnMyBack(slug))
-                return null;
-            else if ((!slug.slugOnBack.slugcat.isNPC && !OptionsMenu.playerItemMovingOption.GetValue()))
-                return getPassCandidate(slug.slugOnBack.slugcat);
-            else
-                return slug.slugOnBack.slugcat;
-        }
-
-
 
         private void slugToHandHook(On.Player.SlugOnBack.orig_SlugToHand orig, Player.SlugOnBack self, bool eu)
         {
@@ -781,57 +702,6 @@ namespace FieldTrip
             }
         }
 
-        
-
-
-        void spawnMyFriends(Room room, Vector2 coord)
-        {
-            //Debug.Log("SLUGPUP SAFARI: Spawn my friends coords: " + coord.ToString());
-            bool debug = RainWorld.ShowLogs;
-            AbstractCreature firstAlivePlayer = room.game.FirstAlivePlayer;
-            if (room.game.Players.Count > 0 && firstAlivePlayer != null && firstAlivePlayer.realizedCreature != null && firstAlivePlayer.realizedCreature.room == room)
-            {
-                Player player = firstAlivePlayer.realizedCreature as Player;
-                if (room.game.GetStorySession.saveState.denPosition == room.abstractRoom.name && room.world.rainCycle.timer < 400)
-                {
-                    if(debug)
-                        Debug.Log("Slugpup Safari: Handling Saved Creatures");
-                    
-                    for (int i = 0; i < room.abstractRoom.creatures.Count; i++)
-                    {
-                        AbstractCreature abstractCrit = room.abstractRoom.creatures[i];
-                        //skip player
-                        if (abstractCrit.creatureTemplate.type == CreatureTemplate.Type.Slugcat)
-                            continue;
-
-                        Vector2 temp = coord + Custom.RNV();
-                        IntVector2  intCoord = new IntVector2(Mathf.RoundToInt(temp.x), Mathf.RoundToInt(temp.y));
-
-                        //set location
-                        if (debug)
-                            Debug.Log("Slugpup Safari: >>>>> Moving " + abstractCrit.ToString() + " to " + room.ToWorldCoordinate(intCoord).ToString());
-                        abstractCrit.pos = room.ToWorldCoordinate(intCoord);
-                        coord[1] += 1f;
-                        //realize if not realized
-                        if (abstractCrit.realizedCreature == null)
-                        {
-                            if (debug)
-                                Debug.Log("Slugpup Safari: >>>>> SPAWNING " + abstractCrit.ToString());
-                            abstractCrit.Realize();
-                        }
-                        if (abstractCrit.realizedCreature is Player realizedSlug && realizedSlug.isNPC)
-                        {
-                            SetSlugWithFullTummy(realizedSlug, coord);
-                        }
-                        else
-                            PlaceFriend(room.abstractRoom.creatures[i].realizedCreature, coord + Custom.RNV());
-                    }
-                    if (debug)
-                        Debug.Log("Slugpup Safari: Handled All Creatures");
-
-                }
-            }
-        }
         void placeMyFriends(Room room, Vector2 pos)
         {
             int offset = 0;

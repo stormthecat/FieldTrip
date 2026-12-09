@@ -23,6 +23,10 @@ namespace FieldTrip
         {
             return self?.slugOnBack != null && self.slugOnBack.HasASlug;
         }
+        public static bool DoIHaveAPlayerSlugOnMyBack(Player self)
+        {
+            return DoIHaveASlugOnMyBack(self) && !self.slugOnBack.slugcat.isNPC;
+        }
         public static bool DoIHaveASpearOnMyBack(Player self)
         {
             return self?.spearOnBack != null && self.spearOnBack.HasASpear;
