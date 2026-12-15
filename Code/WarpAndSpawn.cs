@@ -62,7 +62,7 @@ namespace FieldTrip
             Player player = (self.room.game.Players.Count > 0 && firstAlivePlayer != null) ? (firstAlivePlayer.realizedCreature as Player) : null;
 
             if (self.counter < 40 && self.fadeIn == null)
-                placeMyFriends(self.room, new Vector2(1530f, 155f));
+                PlaceMyFriends(self.room, new Vector2(1530f, 155f));
 
             orig(self, eu);
         }
@@ -88,7 +88,7 @@ namespace FieldTrip
             {
                 self.room.game.SpawnCritters(self.room.game.GetStorySession.saveState.GrabSavedCreatures(firstAlivePlayer, self.room.ToWorldCoordinate(intCoords)), firstAlivePlayer);
                 self.room.game.SpawnObjs(self.room.game.GetStorySession.saveState.GrabSavedObjects(firstAlivePlayer, self.room.ToWorldCoordinate(intCoords)));
-                placeMyFriends(self.room, coordsCreature);
+                PlaceMyFriends(self.room, coordsCreature);
             }
             orig(self, eu);
         }
@@ -319,6 +319,28 @@ namespace FieldTrip
             for (int i = 0; i < friend.bodyChunks.Count(); i++)
             {
                 friend.bodyChunks[i].HardSetPosition(pos + Custom.RNV());
+            }
+        }
+        void PlaceMyFriends(Room room, Vector2 pos)
+        {
+            int offset = 0;
+            for (int m = 0; m < room.physicalObjects.Length; m++)
+            {
+                for (int n = 0; n < room.physicalObjects[m].Count; n++)
+                {
+                    PhysicalObject obj = room.physicalObjects[m][n].abstractPhysicalObject.realizedObject;
+                    if (obj == null || (obj is Player player && !player.isNPC)) continue;
+
+                    if (obj is Player realizedSlug && realizedSlug.isNPC)
+                    {
+                        SetSlugWithFullTummy(realizedSlug, pos);
+                    }
+                    else
+                    {
+                        offset++;
+                        obj.abstractPhysicalObject.Move(new WorldCoordinate(room.abstractRoom.index, Mathf.RoundToInt(pos.x) + offset, Mathf.RoundToInt(pos.y), -1));
+                    }
+                }
             }
         }
         void SpawnMyFriends(Room room, Vector2 coord)

@@ -116,7 +116,7 @@ namespace FieldTrip
             float defVal = orig_IsVisible(self);
             return (self?.onBack != null) ? self.onBack.VisibilityBonus : defVal;
         }
-        int moveFromHeart(Room room, int offset)
+        int moveFromHeart(Room room, int offset) //TODO: finish rewriting this
         {
             for (int i = 0; i < room.abstractRoom.entities.Count; i++)
             {
@@ -219,9 +219,48 @@ namespace FieldTrip
             return offset;
            
         }
+        void MoveCategoryToBitterHeart(List<AbstractWorldEntity> entities, Room room, ref int offset)
+        {
+            for (int i = 0; i < entities.Count; i++)
+            {
+                AbstractCreature obj = entities[i] as AbstractCreature;
+                if (obj.realizedObject is Player plr) //ensure all slugonback data is reset!
+                    SlugpupTumble(plr);
+                obj.LoseAllStuckObjects();
+                //skip player and energy cell
+                if (obj.realizedObject == null || obj.creatureTemplate.type == CreatureTemplate.Type.Slugcat)
+                {
+                    continue;
+                }
+                AbstractCreature objCopy = SaveState.AbstractCreatureFromString(obj.world, SaveState.AbstractCreatureToStringSingleRoomWorld(obj), true);
 
-        
-        void slugOnBackUpdateHook(On.Player.SlugOnBack.orig_Update orig, Player.SlugOnBack self, bool eu)
+                //skip if copy failed :(
+                if (objCopy == null)
+                {
+                    Debug.Log("SLUGPUP SAFARI (entities): " + obj.realizedObject.ToString() + " failed to copy and is null");
+                    continue;
+                }
+                else
+                    obj.Destroy();
+                objCopy.Abstractize(objCopy.pos);
+                objCopy.Move(new WorldCoordinate(room.world.GetAbstractRoom("MS_bitterstart").index, 35 + offset, 13, -1));
+                //force pup positions
+                if (objCopy.realizedObject is Player)
+                {
+                    int foodToAdd = (objCopy.realizedObject as Player).MaxFoodInStomach - (objCopy.realizedObject as Player).CurrentFood;
+
+                    (objCopy.realizedObject as Player).SuperHardSetPosition(new Vector2(35, 13) + Custom.RNV());
+
+                }
+
+                Debug.Log("SLUGPUP SAFARI: Moving Creature - " + objCopy.ToString() + ", New Coord is " + objCopy.pos.ToString());
+                offset++;
+
+            }
+        }
+
+
+         void slugOnBackUpdateHook(On.Player.SlugOnBack.orig_Update orig, Player.SlugOnBack self, bool eu)
         {
             if (self.slugcat != null)
             {
@@ -702,31 +741,6 @@ namespace FieldTrip
             }
         }
 
-        void placeMyFriends(Room room, Vector2 pos)
-        {
-            int offset = 0;
-
-            for (int m = 0; m < room.physicalObjects.Length; m++)
-            {
-                for (int n = 0; n < room.physicalObjects[m].Count; n++)
-                {
-                    AbstractPhysicalObject obj = room.physicalObjects[m][n].abstractPhysicalObject;
-                    if (obj.realizedObject == null || (obj.realizedObject is Player && !(obj.realizedObject as Player).isNPC))
-                    {
-                        continue;
-                    }
-
-                    if(obj.realizedObject is Player realizedSlug && realizedSlug.isNPC)
-                    {
-                        SetSlugWithFullTummy(realizedSlug, pos);
-                    }
-                    else
-                    {
-                        offset++;
-                        obj.Move(new WorldCoordinate(room.abstractRoom.index, Mathf.RoundToInt(pos.x) + offset, Mathf.RoundToInt(pos.y), -1));
-                    }
-                }
-            }
-        }
+        
     }
 }
