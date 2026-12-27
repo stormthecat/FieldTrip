@@ -57,10 +57,10 @@ namespace FieldTrip
         {
             //container for sluppies
             FContainer sluppyContainer = new FContainer();
-            FContainer[] containers = sLeaser.containers ??= [];
-            sLeaser.getFieldtripSpriteLeaserVals().sluppyContainerIndex = containers.Length;
-            Array.Resize(ref containers, containers.Length + 1);
-            sLeaser.containers[containers.Length - 1] = sluppyContainer;
+            sLeaser.containers ??= [];
+            sLeaser.getFieldtripSpriteLeaserVals().sluppyContainerIndex = sLeaser.containers.Length;
+            Array.Resize(ref sLeaser.containers, sLeaser.containers.Length + 1);
+            sLeaser.containers[sLeaser.containers.Length - 1] = sluppyContainer;
 
             orig(self, sLeaser, rCam);
 

@@ -18,6 +18,8 @@ using UnityEngine.Scripting.APIUpdating;
 using Watcher;
 using static System.Net.Mime.MediaTypeNames;
 using static FieldTrip.OptionCriterion;
+using On;
+using IL;
 
 
 /*
@@ -116,7 +118,7 @@ namespace FieldTrip
             float defVal = orig_IsVisible(self);
             return (self?.onBack != null) ? self.onBack.VisibilityBonus : defVal;
         }
-        int moveFromHeart(Room room, int offset) //TODO: finish rewriting this
+        /*int moveFromHeart(Room room, int offset) //TODO: finish rewriting this
         {
             for (int i = 0; i < room.abstractRoom.entities.Count; i++)
             {
@@ -218,49 +220,100 @@ namespace FieldTrip
             }
             return offset;
            
-        }
-        void MoveCategoryToBitterHeart(List<AbstractWorldEntity> entities, Room room, ref int offset)
+        }*/
+        int moveFromHeart(Room room, int offset) //TODO: finish rewriting this
         {
-            for (int i = 0; i < entities.Count; i++)
+            /*for (int i = 0; i < room.abstractRoom.entities.Count; i++)
             {
-                AbstractCreature obj = entities[i] as AbstractCreature;
+                AbstractPhysicalObject obj = room.abstractRoom.entities[i] as AbstractPhysicalObject;
                 if (obj.realizedObject is Player plr) //ensure all slugonback data is reset!
                     SlugpupTumble(plr);
                 obj.LoseAllStuckObjects();
                 //skip player and energy cell
-                if (obj.realizedObject == null || obj.creatureTemplate.type == CreatureTemplate.Type.Slugcat)
+                if (obj.realizedObject == null || (obj.realizedObject is EnergyCell cell && cell.stage >= 0))
                 {
                     continue;
                 }
-                AbstractCreature objCopy = SaveState.AbstractCreatureFromString(obj.world, SaveState.AbstractCreatureToStringSingleRoomWorld(obj), true);
-
-                //skip if copy failed :(
-                if (objCopy == null)
+                AbstractPhysicalObject objCopy = SaveState.AbstractPhysicalObjectFromString(obj.world, obj.ToString());
+                if (objCopy == null)    //skip if copy failed :(
                 {
                     Debug.Log("SLUGPUP SAFARI (entities): " + obj.realizedObject.ToString() + " failed to copy and is null");
                     continue;
                 }
-                else
-                    obj.Destroy();
+                obj.Destroy();
                 objCopy.Abstractize(objCopy.pos);
                 objCopy.Move(new WorldCoordinate(room.world.GetAbstractRoom("MS_bitterstart").index, 35 + offset, 13, -1));
-                //force pup positions
-                if (objCopy.realizedObject is Player)
+                if (objCopy.realizedObject is Player copyPlr)
                 {
-                    int foodToAdd = (objCopy.realizedObject as Player).MaxFoodInStomach - (objCopy.realizedObject as Player).CurrentFood;
-
-                    (objCopy.realizedObject as Player).SuperHardSetPosition(new Vector2(35, 13) + Custom.RNV());
-
+                    copyPlr.SuperHardSetPosition(new Vector2(35, 13) + Custom.RNV());
                 }
-
-                Debug.Log("SLUGPUP SAFARI: Moving Creature - " + objCopy.ToString() + ", New Coord is " + objCopy.pos.ToString());
+                Debug.Log("SLUGPUP SAFARI: Moving Obj - " + objCopy.ToString() + ", New Coord is " + objCopy.pos.ToString());
                 offset++;
+            }*/
+            MoveEntitiesToBitterHeart(room.abstractRoom.entities, room, ref offset);
+            //MoveAbsCreaturesToBitterHeart(room.abstractRoom.creatures, room, ref offset);
+            MoveEntitiesToBitterHeart(room.abstractRoom.entitiesInDens, room, ref offset);
 
+            return offset;
+
+        }
+        //TODO: find root cause of doublespeed on warping without exiting
+        void MoveAbsObjToBitterHeart(AbstractPhysicalObject obj, Room room, ref int offset)
+        {
+            if (obj?.realizedObject is Player plr) //ensure all slugonback data is reset!
+                SlugpupTumble(plr);
+
+            //skip player and energy cell
+            if (obj?.realizedObject == null || (obj is AbstractCreature crit && crit.creatureTemplate.type == CreatureTemplate.Type.Slugcat) || 
+                (obj.realizedObject is EnergyCell cell && cell.stage >= 0))
+            {
+                return;
+            }
+            obj.LoseAllStuckObjects();
+
+
+            bool isCreature = obj is AbstractCreature;
+
+            AbstractPhysicalObject objCopy;
+            if (isCreature)
+                objCopy = SaveState.AbstractCreatureFromString(obj.world, SaveState.AbstractCreatureToStringSingleRoomWorld(obj as AbstractCreature), true);
+            else
+                objCopy = SaveState.AbstractPhysicalObjectFromString(obj.world, obj.ToString());
+            //skip if copy failed :(
+            if (objCopy == null)
+            {
+                Debug.Log("SLUGPUP SAFARI (entities): " + obj.realizedObject.ToString() + " failed to copy and is null");
+                return;
+            }
+            else
+                obj.Destroy();
+            objCopy.Abstractize(objCopy.pos);
+            objCopy.Move(new WorldCoordinate(room.world.GetAbstractRoom("MS_bitterstart").index, 35 + offset, 13, -1));
+            if (objCopy.realizedObject is Player copyPlr)
+            {
+                Debug.Log("SLUGPUP SAFARI: Setting Position of Slugpup - " + objCopy.ToString());
+                copyPlr.SuperHardSetPosition(new Vector2(35, 13) + Custom.RNV());
+            }
+            Debug.Log("SLUGPUP SAFARI: Moving Entity - " + objCopy.ToString() + ", New Coord is " + objCopy.pos.ToString());
+            offset++;
+        }
+        void MoveEntitiesToBitterHeart(List<AbstractWorldEntity> entities, Room room, ref int offset)
+        {
+            for (int i = 0; i < entities.Count; i++)
+            {
+                AbstractPhysicalObject obj = entities[i] as AbstractPhysicalObject;
+                MoveAbsObjToBitterHeart(obj, room, ref offset);
+            }
+        }
+        void MoveAbsCreaturesToBitterHeart(List<AbstractCreature> creatures, Room room, ref int offset)
+        {
+            for (int i = 0; i < creatures.Count; i++)
+            {
+                MoveAbsObjToBitterHeart(creatures[i], room, ref offset);
             }
         }
 
-
-         void slugOnBackUpdateHook(On.Player.SlugOnBack.orig_Update orig, Player.SlugOnBack self, bool eu)
+        void slugOnBackUpdateHook(On.Player.SlugOnBack.orig_Update orig, Player.SlugOnBack self, bool eu)
         {
             if (self.slugcat != null)
             {
