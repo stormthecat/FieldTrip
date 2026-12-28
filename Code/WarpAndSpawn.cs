@@ -30,13 +30,29 @@ namespace FieldTrip
             On.SaveState.GrabSavedObjects += GrabSavedObjects_onHook;
             On.Watcher.WarpPoint.NewWorldLoaded_Room += NewWorldLoaded_onHook;
             On.Watcher.WarpPoint.SpawnPendingObject += WatcherSpawnPendingObject_onHook;
+
+            On.MoreSlugcats.MSCRoomSpecificScript.RoomWarp += TEMP_HOOK_RoomWarp;
         }
+
+        private void TEMP_HOOK_RoomWarp(On.MoreSlugcats.MSCRoomSpecificScript.orig_RoomWarp orig, Player player, string newRoomName, WorldCoordinate specificCoord, bool releaseGrasps, bool finalize)
+        {
+            orig(player, newRoomName, specificCoord, releaseGrasps, finalize);
+            Debug.Log("SLUGPUP SAFARI: Room Updates for " + player.ToString());
+
+            if (player?.room.updateList is not null)
+                foreach(UpdatableAndDeletable obj in player.room.updateList)
+                {
+                    if(obj is Creature crit)
+                    Debug.Log(player.room.abstractRoom.name + ": " + crit.ToString());
+                }
+        }
+
         public void BindWarpingILHooks()
         {
             try
             {
                 IL.Watcher.WarpPoint.Update += WatcherWarpPointUpdate_ilHook;
-
+                IL.MoreSlugcats.MSCRoomSpecificScript.MS_HEARTWARP.Update += DELETE_ME_AFTER_TESTING;
             }
             catch (Exception ex)
             {
@@ -44,6 +60,14 @@ namespace FieldTrip
                 base.Logger.LogError(ex);
             }
 
+        }
+
+        private void DELETE_ME_AFTER_TESTING(ILContext il)
+        {
+            ILCursor c = new ILCursor(il);
+            c.Index = c.Instrs.Count - 1;
+            c.GotoPrev(MoveType.Before, i => i.MatchLdloc(7));
+            c.RemoveRange(8);
         }
 
         #region On Hooks

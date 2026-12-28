@@ -262,15 +262,12 @@ namespace FieldTrip
         {
             if (obj?.realizedObject is Player plr) //ensure all slugonback data is reset!
                 SlugpupTumble(plr);
+            obj?.LoseAllStuckObjects();
 
             //skip player and energy cell
             if (obj?.realizedObject == null || (obj is AbstractCreature crit && crit.creatureTemplate.type == CreatureTemplate.Type.Slugcat) || 
                 (obj.realizedObject is EnergyCell cell && cell.stage >= 0))
-            {
                 return;
-            }
-            obj.LoseAllStuckObjects();
-
 
             bool isCreature = obj is AbstractCreature;
 
