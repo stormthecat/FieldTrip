@@ -51,8 +51,8 @@ namespace FieldTrip
         {
             try
             {
+                IL.MoreSlugcats.MSCRoomSpecificScript.MS_HEARTWARP.Update += HeartWarp_ilHook;
                 IL.Watcher.WarpPoint.Update += WatcherWarpPointUpdate_ilHook;
-                IL.MoreSlugcats.MSCRoomSpecificScript.MS_HEARTWARP.Update += DELETE_ME_AFTER_TESTING;
             }
             catch (Exception ex)
             {
@@ -60,14 +60,6 @@ namespace FieldTrip
                 base.Logger.LogError(ex);
             }
 
-        }
-
-        private void DELETE_ME_AFTER_TESTING(ILContext il)
-        {
-            ILCursor c = new ILCursor(il);
-            c.Index = c.Instrs.Count - 1;
-            c.GotoPrev(MoveType.Before, i => i.MatchLdloc(7));
-            c.RemoveRange(8);
         }
 
         #region On Hooks
@@ -214,6 +206,24 @@ namespace FieldTrip
         }
         #endregion
         #region IL Hooks
+        private void HeartWarp_ilHook(ILContext il)
+        {
+            ILCursor c = new ILCursor(il);
+            c.Index = c.Instrs.Count - 1;
+            c.GotoPrev(MoveType.Before, i => i.MatchLdloc(7)); // ldloc 7 refers to flag3
+
+            // we want to kill and maim the line below the call to set flag3 to true, since it gets called
+            // on every player later
+
+            // PS: oh yeah the line we want to murder to death is the initial RoomWarp call
+
+            ILCursor placeholder = new ILCursor(c); // get to the good part already
+            placeholder.GotoNext(MoveType.After, i => i.MatchCall(typeof(MSCRoomSpecificScript).GetMethod("RoomWarp")));
+            var label = il.DefineLabel();
+            placeholder.MarkLabel(label);
+
+            c.Emit(OpCodes.Br, label);
+        }
         private void WatcherWarpPointUpdate_ilHook(ILContext il)
         {
             // TODO: figure out why i put this here specifically

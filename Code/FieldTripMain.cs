@@ -628,6 +628,7 @@ namespace FieldTrip
 
         private void grabUpdateILHook(ILContext il)
         {
+            //  todo: https://github.com/pkuyo/Custom-Slugcat-Utils/blob/master/CustomSlugcatUtils/Hooks/CustomEdibleHooks.cs
             //this prevents throwing pups
             try
             {
