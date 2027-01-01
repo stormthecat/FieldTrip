@@ -341,12 +341,62 @@ namespace FieldTrip
                 }
             }
         }
+        void MoveAbsObjToBitterHeart(AbstractPhysicalObject obj, Room room, ref int offset)
+        {
+            if (obj?.realizedObject is Player plr) //ensure all slugonback data is reset!
+                SlugpupTumble(plr);
+            obj?.LoseAllStuckObjects();
+
+            //skip player and energy cell
+            if (obj?.realizedObject == null || (obj is AbstractCreature crit && crit.creatureTemplate.type == CreatureTemplate.Type.Slugcat) ||
+                (obj.realizedObject is EnergyCell cell && cell.stage >= 0))
+                return;
+
+            bool isCreature = obj is AbstractCreature;
+
+            AbstractPhysicalObject objCopy;
+            if (isCreature)
+                objCopy = SaveState.AbstractCreatureFromString(obj.world, SaveState.AbstractCreatureToStringSingleRoomWorld(obj as AbstractCreature), true);
+            else
+                objCopy = SaveState.AbstractPhysicalObjectFromString(obj.world, obj.ToString());
+            //skip if copy failed :(
+            if (objCopy == null)
+            {
+                Debug.Log("SLUGPUP SAFARI (entities): " + obj.realizedObject.ToString() + " failed to copy and is null");
+                return;
+            }
+            else
+                obj.Destroy();
+            objCopy.Abstractize(objCopy.pos);
+            objCopy.Move(new WorldCoordinate(room.world.GetAbstractRoom("MS_bitterstart").index, 35 + offset, 13, -1));
+            if (objCopy.realizedObject is Player copyPlr)
+            {
+                Debug.Log("SLUGPUP SAFARI: Setting Position of Slugpup - " + objCopy.ToString());
+                copyPlr.SuperHardSetPosition(new Vector2(35, 13) + Custom.RNV());
+            }
+            Debug.Log("SLUGPUP SAFARI: Moving Entity - " + objCopy.ToString() + ", New Coord is " + objCopy.pos.ToString());
+            offset++;
+        }
+        void MoveEntitiesToBitterHeart(List<AbstractWorldEntity> entities, Room room, ref int offset)
+        {
+            for (int i = 0; i < entities.Count; i++)
+            {
+                AbstractPhysicalObject obj = entities[i] as AbstractPhysicalObject;
+                MoveAbsObjToBitterHeart(obj, room, ref offset);
+            }
+        }
+        int MoveFromHeart(Room room, int offset) //TODO: finish rewriting this
+        {
+            MoveEntitiesToBitterHeart(room.abstractRoom.entities, room, ref offset);
+            MoveEntitiesToBitterHeart(room.abstractRoom.entitiesInDens, room, ref offset);
+            return offset;
+        }
         void MoveToBitterStart(Room room)
         {
             //offset ensures coords are different
             int offset = 0;
-            offset = moveFromHeart(room.world.GetAbstractRoom("MS_HEART").realizedRoom, offset);
-            moveFromHeart(room.world.GetAbstractRoom("MS_CORE").realizedRoom, offset);
+            offset = MoveFromHeart(room.world.GetAbstractRoom("MS_HEART").realizedRoom, offset);
+            MoveFromHeart(room.world.GetAbstractRoom("MS_CORE").realizedRoom, offset);
         }
         void PlaceFriend(Creature friend, Vector2 pos)
         {
